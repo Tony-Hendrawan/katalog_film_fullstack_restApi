@@ -4,7 +4,7 @@ Proyek ini merupakan lanjutan pengembangan aplikasi katalog film MovieWeb (`kata
 
 ---
 
-## 1. Persiapan Server PostgreSQL Lokal dan Basis Data
+## 1. Persiapan Server PostgreSQL Lokal
 
 Server PostgreSQL lokal disiapkan dan dibuat basis data bernama `film` sebagai tempat penyimpanan permanen data katalog film.
 
@@ -26,7 +26,7 @@ Paket `prisma`, `@prisma/client`, serta adapter PostgreSQL (`@prisma/adapter-pg`
 
 ---
 
-## 3. Perancangan Model Prisma (`schema.prisma`)
+## 3. Perancangan Model Prisma
 
 Model utama `Film` dirancang pada `katalog-film-backend/prisma/schema.prisma` sesuai entitas pada aplikasi:
 
