@@ -1,185 +1,92 @@
-# Laporan Praktikum Pemrograman Web: Backend REST API MVC NestJS dan Integrasi Frontend
+# Implementasi REST API + PostgreSQL + ORM (Prisma)
 
-Proyek ini merupakan implementasi backend REST API berbasis arsitektur Model View Controller menggunakan framework NestJS yang diintegrasikan dengan frontend React bertema katalog streaming film MovieWeb.
-
----
-
-## 1. Penentuan Data Utama dan Entitas
-
-Data utama yang dikelola oleh backend adalah entitas Film dengan enam atribut bertipe data variatif sebagai berikut:
-
-- id bertipe number sebagai penanda unik film
-- judul bertipe string untuk nama karya film
-- sutradara bertipe string untuk nama sutradara pembuat film
-- tahun bertipe number integer untuk tahun rilis film
-- genre bertipe string untuk kategori film
-- rating bertipe number float untuk skor penilaian skala nol sampai sepuluh
-
-Struktur entitas ini didefinisikan pada file katalog film backend src film entities film entity.
+Proyek ini merupakan lanjutan pengembangan aplikasi katalog film MovieWeb (`katalog-film-backend` berbasis NestJS dan `katalog-film-frontend` berbasis React). Pada tahap ini, backend REST API dihubungkan ke basis data PostgreSQL menggunakan Prisma ORM sehingga seluruh data film tersimpan secara permanen).
 
 ---
 
-## 2. Implementasi Service dan Operasi CRUD
+## 1. Persiapan Server PostgreSQL Lokal dan Basis Data
 
-Operasi CRUD lengkap disimpan sementara pada array di dalam memori pada file katalog film backend src film film service:
+Server PostgreSQL lokal disiapkan dan dibuat basis data bernama `film` sebagai tempat penyimpanan permanen data katalog film.
 
-- Operasi create bertugas menambahkan film baru ke dalam array dan memberikan id otomatis
-- Operasi findAll bertugas mengembalikan seluruh daftar film yang tersimpan
-- Operasi findOne bertugas mencari satu film berdasarkan id
-- Operasi update bertugas memperbarui sebagian data pada film yang dipilih
-- Operasi remove bertugas menghapus film dari array berdasarkan id
+![Database PostgreSQL](docs/screenshots/langkah/db_postgresql.png)
 
 ---
 
-## 3. Implementasi Controller dan Dependency Injection
+## 2. Instalasi dan Inisiasi Prisma ORM
 
-Controller pada file katalog film backend src film film controller menangani seluruh HTTP method yang sesuai:
+Paket `prisma`, `@prisma/client`, serta adapter PostgreSQL (`@prisma/adapter-pg`, `pg`, `dotenv`) di-install di dalam folder `katalog-film-backend`, kemudian koneksi PostgreSQL dikonfigurasi melalui `DATABASE_URL` pada `.env` dan `prisma7.config.ts`.
 
-- Method GET film untuk mengambil seluruh data film
-- Method GET film dengan parameter id untuk mengambil data film spesifik
-- Method POST film untuk menerima request body dan membuat data baru
-- Method PATCH film dengan parameter id untuk memperbarui data film spesifik
-- Method DELETE film dengan parameter id untuk menghapus data film spesifik
+1. Instalasi Prisma pada `katalog-film-backend`:
 
-Setiap endpoint memanggil FilmService melalui Dependency Injection pada constructor dan tidak membuat instance service sendiri.
+![Instalasi Prisma](docs/screenshots/langkah/install_prisma.png)
 
----
+2. Inisiasi dan konfigurasi koneksi PostgreSQL:
 
-## 4. DTO dan Validasi dengan Class Validator
-
-Validasi input dikelola menggunakan library class validator dan diaktifkan secara global melalui ValidationPipe pada main.
-
-Aturan validasi yang diterapkan pada CreateFilmDto:
-
-- Judul harus berupa teks dan minimal dua karakter serta tidak boleh kosong
-- Sutradara harus berupa teks dan tidak boleh kosong
-- Tahun rilis harus berupa bilangan bulat dengan batas minimal tahun 1888 dan maksimal tahun 2030
-- Genre harus berupa salah satu pilihan kategori yang sudah ditentukan yaitu Drama, Action, Comedy, Horror, Sci Fi, Romance, Animation, Crime
-- Rating harus berupa angka desimal dengan batas minimal nol dan maksimal sepuluh
-
-DTO update mewarisi seluruh aturan validasi tersebut menggunakan PartialType sehingga field menjadi opsional saat operasi pembaruan data. ValidationPipe global diaktifkan dengan pengaturan whitelist dan transform.
+![Inisiasi Prisma dengan PostgreSQL](docs/screenshots/langkah/inisiasi_prisma_dg_postgresql.png)
 
 ---
 
-## 5. Penanganan Error Exception NestJS
+## 3. Perancangan Model Prisma (`schema.prisma`)
 
-Dua skenario error bawaan NestJS diterapkan pada service:
+Model utama `Film` dirancang pada `katalog-film-backend/prisma/schema.prisma` sesuai entitas pada aplikasi:
 
-- Skenario pertama adalah ConflictException status 409 yang dilempar saat judul film yang ditambahkan sudah pernah terdaftar di dalam sistem
-- Skenario kedua adalah NotFoundException status 404 yang dilempar saat mencari, mengubah, atau menghapus film dengan id yang tidak ada pada memori backend
+- `id` (`Int`, primary key auto-increment)
+- `judul` (`String`, unik untuk mencegah duplikasi judul)
+- `sutradara` (`String`)
+- `tahun` (`Int`)
+- `genre` (`String`)
+- `rating` (`Float`)
+- `createdAt` & `updatedAt` (`DateTime`)
 
----
-
-## 6. Pengujian Endpoint dengan REST Client
-
-Pengujian seluruh endpoint dilakukan menggunakan file api test http pada katalog film backend.
-
-### A. Method GET
-
-Pengujian GET All Film status 200 OK:
-
-Request:
-![Request GET All](docs/screenshots/req_res/req_get.png)
-
-Response:
-![Response GET All](docs/screenshots/req_res/res_get.png)
-
-Pengujian GET One Film by ID status 200 OK:
-
-Request:
-![Request GET By ID](docs/screenshots/req_res/req_get_1.png)
-
-Response:
-![Response GET By ID](docs/screenshots/req_res/res_get_1.png)
-
-Pengujian GET One Film saat ID tidak ditemukan status 404 NotFoundException:
-
-Request:
-![Request GET Fail](docs/screenshots/req_res/req_get_fail.png)
-
-Response:
-![Response GET Fail](docs/screenshots/req_res/res_get_fail.png)
+![Model Prisma Film](docs/screenshots/langkah/model_prisma.png)
 
 ---
 
-### B. Method POST
+## 4. Migrasi Awal ke PostgreSQL
 
-Pengujian POST Create Film berhasil status 201 Created:
+Migrasi awal dijalankan dengan perintah `npx prisma migrate dev --name init` di dalam `katalog-film-backend` sehingga tabel `Film` terbentuk di basis data PostgreSQL dan Prisma Client ter-generate.
 
-Request:
-![Request POST](docs/screenshots/req_res/req_post.png)
-
-Response:
-![Response POST](docs/screenshots/req_res/res_post.png)
-
-Pengujian POST Create Film saat judul duplikat status 409 ConflictException:
-
-Request:
-![Request POST Duplikat](docs/screenshots/req_res/req_post_duplikat.png)
-
-Response:
-![Response POST Duplikat](docs/screenshots/req_res/res_post_duplikat.png)
-
-Pengujian POST Create Film saat data tidak valid status 400 Bad Request dari ValidationPipe:
-
-Request:
-![Request POST Bad Request](docs/screenshots/req_res/req_post_badreq.png)
-
-Response:
-![Response POST Bad Request](docs/screenshots/req_res/res_post_badreq.png)
+![Migrasi dan Pembuatan Tabel](docs/screenshots/langkah/migrasi_buat_tabel.png)
 
 ---
 
-### C. Method PATCH
+## 5. Implementasi `PrismaService` dan Integrasi ke `FilmService`
 
-Pengujian PATCH Update Film berhasil status 200 OK:
-
-Request:
-![Request PATCH](docs/screenshots/req_res/req_patch.png)
-
-Response:
-![Response PATCH](docs/screenshots/req_res/res_patch.png)
+- `PrismaService` & `PrismaModule` (`src/prisma/prisma.service.ts` dan `src/prisma/prisma.module.ts`): `PrismaService` meng-extend `PrismaClient` (menggunakan `PrismaPg` adapter) serta mengimplementasikan `OnModuleInit` (`$connect()`) dan `OnModuleDestroy` (`$disconnect()`).
+- `FilmService` (`src/film/film.service.ts`): Meng-inject `PrismaService` dan mengganti array in-memory dengan query Prisma (`create`, `findMany`, `findUnique`, `update`, `delete`) secara `async` tanpa mengubah kode pada `FilmController`. Penanganan error `ConflictException` (judul duplikat) dan `NotFoundException` (ID tidak ditemukan) tetap dipertahankan.
 
 ---
 
-### D. Method DELETE
+## 6. Pengujian CRUD dan Persistensi Data
 
-Pengujian DELETE Film berhasil status 200 OK:
+Operasi CRUD dasar (`POST`, `GET`, `PATCH`, `DELETE`) diuji menggunakan REST API, kemudian server dihentikan dan dijalankan ulang untuk memastikan data tetap tersimpan di PostgreSQL.
 
-Request:
-![Request DELETE](docs/screenshots/req_res/req_delete.png)
+1. Pengujian endpoint CRUD (`POST`, `GET`, `PATCH`, `DELETE`):
 
-Response:
-![Response DELETE](docs/screenshots/req_res/res_delete.png)
+![Pengujian API CRUD](docs/screenshots/langkah/test_api.png)
 
-Pengujian DELETE Film saat ID tidak ditemukan status 404 NotFoundException:
+2. Verifikasi `GET /film` setelah server di-restart (data tetap tersimpan permanen):
 
-Request:
-![Request DELETE Not Found](docs/screenshots/req_res/req_delete_notfound.png)
-
-Response:
-![Response DELETE Not Found](docs/screenshots/req_res/res_delete_notfound.png)
+![Pengujian Persistensi GET Setelah Restart](docs/screenshots/langkah/test_get_tersimpan.png)
 
 ---
 
-## 7. Integrasi Frontend dan Alur Penuh
+## 7. Endpoint Query Lanjutan (`GET /film/stats`)
 
-Backend NestJS disambungkan ke frontend React MovieWeb dan berhasil menjalankan tiga alur operasi penuh:
+Ditambahkan endpoint `GET /film/stats` yang memanfaatkan query lanjutan Prisma (`count`, `aggregate`, dan `groupBy`) untuk menampilkan total film, rata-rata rating, rating tertinggi/terendah, serta jumlah film per genre.
 
-Alur pertama adalah menambah data baru melalui formulir:
+![Endpoint Tambahan Statistik Film](docs/screenshots/langkah/endpoint_tambahan.png)
 
-Form input tambah film:
-![Input Form Tambah Data](docs/screenshots/page/input_post.png)
+---
 
-Hasil film baru muncul di katalog:
-![Hasil Tambah Data](docs/screenshots/page/result_post.png)
+## 8. Tampilan Antarmuka Frontend (Desktop & Mobile)
 
-Alur kedua adalah mengubah data film yang sudah ada:
+Backend yang telah terhubung ke PostgreSQL diintegrasikan dengan frontend React (`katalog-film-frontend`).
 
-Form input ubah film pada mode edit:
-![Input Form Edit Data](docs/screenshots/page/input_patch.png)
+1. Tampilan Desktop:
 
-Alur ketiga adalah menghapus film dari katalog:
+![Tampilan Halaman Desktop](docs/screenshots/page/page_dekstop.png)
 
-Bukti konfirmasi dan keberhasilan hapus film:
-![Bukti Hapus Data Berhasil](docs/screenshots/page/delete_sucess.png)
+2. Tampilan Mobile:
+
+![Tampilan Halaman Mobile](docs/screenshots/page/page_mobile.png)

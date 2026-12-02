@@ -17,6 +17,11 @@ export class FilmController {
     return this.filmService.findAll();
   }
 
+  @Get('stats')
+  getStats() {
+    return this.filmService.getStats();
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.filmService.findOne(id);

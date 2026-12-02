@@ -1,78 +1,108 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
+import { Film } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreateFilmDto } from './dto/create-film.dto';
 import { UpdateFilmDto } from './dto/update-film.dto';
-import { Film } from './entities/film.entity';
 
 @Injectable()
 export class FilmService {
-  // Data disimpan sementara di memory array
-  private films: Film[] = [
-    { id: 1, judul: 'The Shawshank Redemption', sutradara: 'Frank Darabont', tahun: 1994, genre: 'Drama', rating: 9.3 },
-    { id: 2, judul: 'The Godfather', sutradara: 'Francis Ford Coppola', tahun: 1972, genre: 'Drama', rating: 9.2 },
-    { id: 3, judul: 'The Godfather Part II', sutradara: 'Francis Ford Coppola', tahun: 1974, genre: 'Drama', rating: 9.0 },
-    { id: 4, judul: 'The Dark Knight', sutradara: 'Christopher Nolan', tahun: 2008, genre: 'Action', rating: 9.0 },
-    { id: 5, judul: 'Pulp Fiction', sutradara: 'Quentin Tarantino', tahun: 1994, genre: 'Crime', rating: 8.9 },
-  ];
+  constructor(private readonly prisma: PrismaService) {}
 
-  create(createFilmDto: CreateFilmDto): Film {
-    // Skenario Error 1: ConflictException jika judul film sudah ada
-    const exists = this.films.some(
-      (f) => f.judul.toLowerCase() === createFilmDto.judul.trim().toLowerCase(),
-    );
+  async create(createFilmDto: CreateFilmDto): Promise<Film> {
+    const exists = await this.prisma.film.findFirst({
+      where: {
+        judul: { equals: createFilmDto.judul.trim(), mode: 'insensitive' },
+      },
+    });
     if (exists) {
-      throw new ConflictException(`Film dengan judul "${createFilmDto.judul}" sudah terdaftar.`);
+      throw new ConflictException(
+        `Film dengan judul "${createFilmDto.judul}" sudah terdaftar.`,
+      );
     }
 
-    const newFilm: Film = {
-      id: this.films.length > 0 ? Math.max(...this.films.map((f) => f.id)) + 1 : 1,
-      ...createFilmDto,
+    return this.prisma.film.create({
+      data: createFilmDto,
+    });
+  }
+
+  async findAll(): Promise<Film[]> {
+    return this.prisma.film.findMany({
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async getStats() {
+    const [totalFilm, agregasi, perGenre] = await Promise.all([
+      this.prisma.film.count(),
+      this.prisma.film.aggregate({
+        _avg: { rating: true },
+        _max: { rating: true },
+        _min: { rating: true },
+      }),
+      this.prisma.film.groupBy({
+        by: ['genre'],
+        _count: { id: true },
+        orderBy: { genre: 'asc' },
+      }),
+    ]);
+
+    return {
+      totalFilm,
+      rataRataRating: agregasi._avg.rating
+        ? Number(agregasi._avg.rating.toFixed(2))
+        : 0,
+      ratingTertinggi: agregasi._max.rating ?? 0,
+      ratingTerendah: agregasi._min.rating ?? 0,
+      jumlahPerGenre: perGenre.map((item) => ({
+        genre: item.genre,
+        jumlah: item._count.id,
+      })),
     };
-    this.films.push(newFilm);
-    return newFilm;
   }
 
-  findAll(): Film[] {
-    return this.films;
-  }
-
-  findOne(id: number): Film {
-    const film = this.films.find((f) => f.id === id);
-    // Skenario Error 2: NotFoundException jika id tidak ditemukan
+  async findOne(id: number): Promise<Film> {
+    const film = await this.prisma.film.findUnique({
+      where: { id },
+    });
     if (!film) {
       throw new NotFoundException(`Film dengan ID ${id} tidak ditemukan.`);
     }
     return film;
   }
 
-  update(id: number, updateFilmDto: UpdateFilmDto): Film {
-    const filmIndex = this.films.findIndex((f) => f.id === id);
-    if (filmIndex === -1) {
-      throw new NotFoundException(`Film dengan ID ${id} tidak ditemukan.`);
-    }
+  async update(id: number, updateFilmDto: UpdateFilmDto): Promise<Film> {
+    await this.findOne(id);
 
     if (updateFilmDto.judul) {
-      const judulBaru = updateFilmDto.judul.trim().toLowerCase();
-      const isDuplicate = this.films.some(
-        (f) => f.id !== id && f.judul.toLowerCase() === judulBaru,
-      );
+      const isDuplicate = await this.prisma.film.findFirst({
+        where: {
+          id: { not: id },
+          judul: { equals: updateFilmDto.judul.trim(), mode: 'insensitive' },
+        },
+      });
       if (isDuplicate) {
-        throw new ConflictException(`Film dengan judul "${updateFilmDto.judul}" sudah digunakan oleh film lain.`);
+        throw new ConflictException(
+          `Film dengan judul "${updateFilmDto.judul}" sudah digunakan oleh film lain.`,
+        );
       }
     }
 
-    this.films[filmIndex] = {
-      ...this.films[filmIndex],
-      ...updateFilmDto,
-    };
-    return this.films[filmIndex];
+    return this.prisma.film.update({
+      where: { id },
+      data: updateFilmDto,
+    });
   }
 
-  remove(id: number): { message: string } {
-    const filmIndex = this.films.findIndex((f) => f.id === id);
-    if (filmIndex === -1) {
-      throw new NotFoundException(`Film dengan ID ${id} tidak ditemukan.`);
-    }
-    this.films.splice(filmIndex, 1);
+  async remove(id: number): Promise<{ message: string }> {
+    await this.findOne(id);
+
+    await this.prisma.film.delete({
+      where: { id },
+    });
     return { message: `Film dengan ID ${id} berhasil dihapus.` };
   }
 }
