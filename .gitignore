@@ -22,3 +22,9 @@ Thumbs.db
 # TypeScript cache
 *.tsbuildinfo
 **/*.tsbuildinfo
+
+# AI / Agent tooling
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
